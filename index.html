@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Breath Trainer</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; user-select:none; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: linear-gradient(180deg, #0a0e27 0%, #1a1f3a 100%);
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 16px 0 16px;
+    touch-action: manipulation;
+    transition: background 0.5s ease;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  body.night { background: linear-gradient(180deg, #1a0505 0%, #2a0a0a 100%); }
+  .top-bar {
+    width: 100%; max-width: 400px; display: flex; justify-content: space-between;
+    align-items: center; padding: 6px 0; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+  }
+  .streak {
+    display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.08);
+    padding: 8px 14px; border-radius: 20px; font-weight: 600; font-size: 14px;
+  }
+  .streak-fire { font-size: 18px; }
+  .top-buttons { display: flex; gap: 8px; }
+  .icon-btn {
+    background: rgba(255,255,255,0.08); border: none; color: #fff; padding: 8px 12px;
+    border-radius: 16px; font-size: 14px; cursor: pointer;
+  }
+  .icon-btn.off { opacity: 0.35; }
+  .main-area {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 100%; flex-shrink: 0; padding: 10px 0;
+  }
+  .circle-container {
+    position: relative; width: 200px; height: 200px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .breath-circle {
+    position: absolute; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, rgba(100,180,255,0.4), rgba(60,100,220,0.15));
+    border: 2px solid rgba(120,180,255,0.5);
+    transition: transform 4s ease-in-out, box-shadow 4s ease-in-out;
+    box-shadow: 0 0 40px rgba(100,150,255,0.3);
+  }
+  body.night .breath-circle {
+    background: radial-gradient(circle at 30% 30%, rgba(255,100,80,0.35), rgba(200,60,40,0.12));
+    border: 2px solid rgba(255,140,100,0.5);
+    box-shadow: 0 0 40px rgba(255,100,60,0.25);
+  }
+  .phase-text {
+    position: relative; z-index: 2; font-size: 20px; font-weight: 600;
+    text-align: center; text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+  }
+  .counter { font-size: 40px; font-weight: 700; margin-top: 14px; min-height: 50px; }
+  .round-info { margin-top: 6px; font-size: 14px; opacity: 0.7; }
+  .controls {
+    width: 100%; max-width: 400px; display: flex; flex-direction: column;
+    gap: 10px; flex-shrink: 0;
+  }
+  .settings-panel {
+    display: flex; flex-direction: column; gap: 10px;
+    background: rgba(255,255,255,0.05); border-radius: 16px; padding: 14px;
+  }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .stepper { display: flex; align-items: center; gap: 10px; }
+  .stepper button {
+    width: 30px; height: 30px; border-radius: 50%; border: none;
+    background: rgba(255,255,255,0.15); color: #fff; font-size: 16px; cursor: pointer;
+  }
+  .stepper span { min-width: 24px; text-align: center; font-weight: 700; }
+  .noise-select { display: flex; gap: 6px; flex-wrap: wrap; }
+  .noise-chip {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+    color: #fff; padding: 6px 12px; border-radius: 12px; font-size: 12px; cursor: pointer;
+  }
+  .noise-chip.active { background: rgba(79,172,254,0.4); border-color: #4facfe; }
+  body.night .noise-chip.active { background: rgba(255,120,80,0.4); border-color: #ff7850; }
+  .sticky-bottom {
+    position: sticky; bottom: 0; width: 100%; max-width: 400px;
+    background: linear-gradient(180deg, rgba(10,14,39,0) 0%, rgba(10,14,39,0.95) 20%, rgba(10,14,39,1) 100%);
+    padding: 16px 0 20px 0; display: flex; flex-direction: column; gap: 8px; z-index: 10;
+  }
+  body.night .sticky-bottom {
+    background: linear-gradient(180deg, rgba(26,5,5,0) 0%, rgba(26,5,5,0.95) 20%, rgba(26,5,5,1) 100%);
+  }
+  .main-btn {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); border: none;
+    color: #0a0e27; font-weight: 700; font-size: 18px; padding: 18px;
+    border-radius: 20px; cursor: pointer; box-shadow: 0 8px 24px rgba(79,172,254,0.4); width: 100%;
+  }
+  body.night .main-btn { background: linear-gradient(135deg, #ff9068 0%, #fd746c 100%); box-shadow: 0 8px 24px rgba(253,116,108,0.4); }
+  .main-btn:active { transform: scale(0.97); }
+  .main-btn.hold { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+  .main-btn.recovery { background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); }
+  .hint { text-align: center; font-size: 13px; opacity: 0.5; }
+  .stats-mini { display: flex; justify-content: center; gap: 20px; font-size: 13px; opacity: 0.6; }
+  .double-tap-hint {
+    position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%);
+    background: rgba(255,255,255,0.15); padding: 10px 18px; border-radius: 20px;
+    font-size: 13px; pointer-events: none; opacity: 0; transition: opacity 0.3s; z-index: 20;
+  }
+  .double-tap-hint.show { opacity: 1; }
+</style>
+</head>
+<body id="bodyEl">
+
+<audio id="silentUnlock" loop playsinline preload="auto" style="display:none;">
+  <source src="data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA" type="audio/wav">
+</audio>
+
+<div class="top-bar">
+  <div class="streak">
+    <span class="streak-fire">&#128293;</span>
+    <span id="streakCount">0</span>
+    <span style="opacity:0.7; font-size:12px;">day streak</span>
+  </div>
+  <div class="top-buttons">
+    <button class="icon-btn" id="nightBtn" onclick="toggleNight()">&#127769;</button>
+    <button class="icon-btn" id="soundBtn" onclick="toggleAmbient()">&#127754; ON</button>
+  </div>
+</div>
+
+<div class="main-area">
+  <div class="circle-container">
+    <div class="breath-circle" id="circle" style="width:120px; height:120px;"></div>
+    <div class="phase-text" id="phaseText">Ready?</div>
+  </div>
+  <div class="counter" id="counter">0</div>
+  <div class="round-info" id="roundInfo">Round 1 / 3</div>
+</div>
+
+<div class="controls">
+  <div class="settings-panel" id="settingsPanel">
+    <div class="setting-row">
+      <span>Breaths per round</span>
+      <div class="stepper">
+        <button onclick="adjustBreaths(-5)">-</button>
+        <span id="breathsVal">30</span>
+        <button onclick="adjustBreaths(5)">+</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span>Rounds</span>
+      <div class="stepper">
+        <button onclick="adjustRounds(-1)">-</button>
+        <span id="roundsVal">3</span>
+        <button onclick="adjustRounds(1)">+</button>
+      </div>
+    </div>
+    <div class="setting-row"><span>Background sound</span></div>
+    <div class="noise-select" id="noiseSelect">
+      <div class="noise-chip active" data-noise="brown" onclick="selectNoise('brown')">&#128996; Brown</div>
+      <div class="noise-chip" data-noise="white" onclick="selectNoise('white')">&#9898; White</div>
+      <div class="noise-chip" data-noise="ocean" onclick="selectNoise('ocean')">&#127754; Ocean</div>
+      <div class="noise-chip" data-noise="rain" onclick="selectNoise('rain')">&#127783; Rain</div>
+    </div>
+    <div class="setting-row">
+      <span>Voice cues (In/Out)</span>
+      <div class="stepper">
+        <button class="icon-btn" id="voiceBtn" onclick="toggleVoice()" style="border-radius:12px; padding:6px 12px;">ON</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sticky-bottom">
+  <button class="main-btn" id="mainBtn" onclick="handleMainButton()">START SESSION</button>
+  <div class="hint" id="hint">Tap start when you're ready to breathe</div>
+  <div class="stats-mini">
+    <span id="totalSessions">Sessions: 0</span>
+    <span id="bestHold">Best hold: 0s</span>
+  </div>
+</div>
+
+<div class="double-tap-hint" id="doubleTapHint">&#128070;&#128070; Double-tap anywhere to release</div>
+
+<script>
+let audioCtx = null;
+let ambientOn = true;
+let ambientSource = null;
+let ambientGain = null;
+let ambientLFO = null;
+let currentNoiseType = 'brown';
+let voiceOn = true;
+let wakeLock = null;
+
+function unlockIOSAudio() {
+  return new Promise((resolve) => {
+    const silentAudio = document.getElementById('silentUnlock');
+    silentAudio.volume = 0.01;
+    const playPromise = silentAudio.play();
+    if (playPromise !== undefined) {
+      playPromise.then(() => resolve(true)).catch(() => resolve(false));
+    } else {
+      resolve(false);
+    }
+  });
+}
+
+async function initAudio() {
+  await unlockIOSAudio();
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    await audioCtx.resume();
+  }
+}
+
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); }
+  } catch (e) {}
+}
+function releaseWakeLock() { if (wakeLock) { wakeLock.release(); wakeLock = null; } }
+
+function makeNoiseBuffer(type) {
+  const bufferSize = audioCtx.sampleRate * 4;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let lastOut = 0;
+  for (let i = 0; i < bufferSize; i++) {
+    const white = Math.random() * 2 - 1;
+    if (type === 'white') { data[i] = white * 0.3; }
+    else if (type === 'brown') { lastOut = (lastOut + (0.02 * white)) / 1.02; data[i] = lastOut * 3.5; }
+    else if (type === 'rain') { lastOut = (lastOut + (0.04 * white)) / 1.04; data[i] = lastOut * 4 + white * 0.05; }
+    else if (type === 'ocean') { lastOut = (lastOut + (0.015 * white)) / 1.015; data[i] = lastOut * 4; }
+  }
+  return buffer;
+}
+
+function startAmbient() {
+  if (!audioCtx) return;
+  stopAmbient();
+  const buffer = makeNoiseBuffer(currentNoiseType);
+  ambientSource = audioCtx.createBufferSource();
+  ambientSource.buffer = buffer;
+  ambientSource.loop = true;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = currentNoiseType === 'white' ? 3000 : 500;
+  ambientGain = audioCtx.createGain();
+  ambientGain.gain.value = ambientOn ? 0.09 : 0;
+  ambientSource.connect(filter);
+  filter.connect(ambientGain);
+  ambientGain.connect(audioCtx.destination);
+  if (currentNoiseType === 'ocean') {
+    ambientLFO = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    ambientLFO.frequency.value = 0.15;
+    lfoGain.gain.value = 0.04;
+    ambientLFO.connect(lfoGain);
+    lfoGain.connect(ambientGain.gain);
+    ambientLFO.start();
+  }
+  ambientSource.start();
+}
+
+function stopAmbient() {
+  if (ambientSource) { try { ambientSource.stop(); } catch(e){} ambientSource = null; }
+  if (ambientLFO) { try { ambientLFO.stop(); } catch(e){} ambientLFO = null; }
+}
+
+function toggleAmbient() {
+  ambientOn = !ambientOn;
+  const btn = document.getElementById('soundBtn');
+  if (ambientOn) {
+    btn.innerHTML = '&#127754; ON'; btn.classList.remove('off');
+    if (ambientGain) ambientGain.gain.setTargetAtTime(0.09, audioCtx.currentTime, 0.3);
+  } else {
+    btn.innerHTML = '&#127754; OFF'; btn.classList.add('off');
+    if (ambientGain) ambientGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.3);
+  }
+}
+
+function selectNoise(type) {
+  currentNoiseType = type;
+  document.querySelectorAll('.noise-chip').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-noise="'+type+'"]').classList.add('active');
+  if (ambientSource) { startAmbient(); }
+}
+
+function toggleVoice() {
+  voiceOn = !voiceOn;
+  document.getElementById('voiceBtn').textContent = voiceOn ? 'ON' : 'OFF';
+}
+
+function speak(text) {
+  if (!voiceOn || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate = 0.9;
+  utter.volume = 0.8;
+  window.speechSynthesis.speak(utter);
+}
+
+function playDing(freq1, freq2) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [freq1, freq2 || freq1*1.5].forEach((f, idx) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.2, now + 0.02 + idx*0.1);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2 + idx*0.1);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now + idx*0.1);
+    osc.stop(now + 1.5 + idx*0.1);
+  });
+}
+
+function toggleNight() {
+  document.getElementById('bodyEl').classList.toggle('night');
+  const btn = document.getElementById('nightBtn');
+  btn.innerHTML = document.getElementById('bodyEl').classList.contains('night') ? '&#9728;' : '&#127769;';
+}
+
+function loadStreak() {
+  const data = JSON.parse(localStorage.getItem('breathAppData') || '{}');
+  document.getElementById('streakCount').textContent = data.streak || 0;
+  document.getElementById('totalSessions').textContent = 'Sessions: ' + (data.totalSessions || 0);
+  document.getElementById('bestHold').textContent = 'Best hold: ' + (data.bestHold || 0) + 's';
+  return data;
+}
+
+function updateStreakOnComplete() {
+  const data = JSON.parse(localStorage.getItem('breathAppData') || '{}');
+  const today = new Date().toDateString();
+  const lastDate = data.lastDate;
+  if (lastDate !== today) {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (lastDate === yesterday.toDateString()) { data.streak = (data.streak || 0) + 1; }
+    else { data.streak = 1; }
+    data.lastDate = today;
+  }
+  data.totalSessions = (data.totalSessions || 0) + 1;
+  localStorage.setItem('breathAppData', JSON.stringify(data));
+  document.getElementById('streakCount').textContent = data.streak;
+  document.getElementById('totalSessions').textContent = 'Sessions: ' + data.totalSessions;
+}
+
+function saveBestHold(seconds) {
+  const data = JSON.parse(localStorage.getItem('breathAppData') || '{}');
+  if (!data.bestHold || seconds > data.bestHold) {
+    data.bestHold = seconds;
+    localStorage.setItem('breathAppData', JSON.stringify(data));
+    document.getElementById('bestHold').textContent = 'Best hold: ' + seconds + 's';
+  }
+}
+
+loadStreak();
+
+let TOTAL_BREATHS = 30;
+let TOTAL_ROUNDS = 3;
+const BREATH_DURATION = 4;
+
+function adjustBreaths(delta) {
+  TOTAL_BREATHS = Math.max(10, Math.min(60, TOTAL_BREATHS + delta));
+  document.getElementById('breathsVal').textContent = TOTAL_BREATHS;
+}
+function adjustRounds(delta) {
+  TOTAL_ROUNDS = Math.max(1, Math.min(6, TOTAL_ROUNDS + delta));
+  document.getElementById('roundsVal').textContent = TOTAL_ROUNDS;
+}
+
+let state = 'idle';
+let currentRound = 1;
+let breathCount = 0;
+let phaseTimer = null;
+let holdStartTime = 0;
+let holdInterval = null;
+let recoveryTime = 15;
+
+const circle = document.getElementById('circle');
+const phaseText = document.getElementById('phaseText');
+const counter = document.getElementById('counter');
+const roundInfo = document.getElementById('roundInfo');
+const mainBtn = document.getElementById('mainBtn');
+const hint = document.getElementById('hint');
+const settingsPanel = document.getElementById('settingsPanel');
+const doubleTapHint = document.getElementById('doubleTapHint');
+
+function vibrate(pattern) { if (navigator.vibrate) navigator.vibrate(pattern); }
+
+async function handleMainButton() {
+  await initAudio();
+  if (state === 'idle') { startSession(); }
+  else if (state === 'holding') { endHold(); }
+  else if (state === 'done') { resetToIdle(); }
+}
+
+let lastTapTime = 0;
+document.addEventListener('touchend', handleDoubleTap);
+document.addEventListener('click', handleDoubleTap);
+function handleDoubleTap(e) {
+  if (state !== 'holding') return;
+  const now = Date.now();
+  if (now - lastTapTime < 400) { endHold(); }
+  lastTapTime = now;
+}
+
+async function startSession() {
+  startAmbient();
+  await requestWakeLock();
+  state = 'breathing';
+  currentRound = 1;
+  breathCount = 0;
+  settingsPanel.style.display = 'none';
+  mainBtn.textContent = 'BREATHING...';
+  mainBtn.classList.remove('hold','recovery');
+  hint.textContent = 'Follow the circle - deep breaths';
+  roundInfo.textContent = 'Round ' + currentRound + ' / ' + TOTAL_ROUNDS;
+  doBreathCycle();
+}
+
+function doBreathCycle() {
+  if (state !== 'breathing') return;
+  breathCount++;
+  counter.textContent = breathCount;
+  circle.style.transition = 'transform ' + BREATH_DURATION + 's ease-in-out';
+  circle.style.transform = 'scale(1.6)';
+  phaseText.textContent = 'Inhale';
+  speak('In');
+  vibrate(40);
+  phaseTimer = setTimeout(() => {
+    if (state !== 'breathing') return;
+    circle.style.transform = 'scale(1)';
+    phaseText.textContent = 'Exhale';
+    speak('Out');
+    vibrate(40);
+    phaseTimer = setTimeout(() => {
+      if (state !== 'breathing') return;
+      if (breathCount >= TOTAL_BREATHS) { playDing(660, 990); startHold(); }
+      else { doBreathCycle(); }
+    }, BREATH_DURATION * 1000);
+  }, BREATH_DURATION * 1000);
+}
+
+function startHold() {
+  state = 'holding';
+  clearTimeout(phaseTimer);
+  phaseText.textContent = 'HOLD';
+  circle.style.transition = 'transform 1s ease-out';
+  circle.style.transform = 'scale(0.85)';
+  mainBtn.textContent = 'RELEASE HOLD';
+  mainBtn.classList.add('hold');
+  hint.textContent = 'Hold your breath';
+  counter.textContent = '0';
+  holdStartTime = Date.now();
+  doubleTapHint.classList.add('show');
+  vibrate([50,50,50]);
+  holdInterval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - holdStartTime) / 1000);
+    counter.textContent = elapsed + 's';
+  }, 200);
+}
+
+function endHold() {
+  clearInterval(holdInterval);
+  doubleTapHint.classList.remove('show');
+  const heldSeconds = Math.floor((Date.now() - holdStartTime) / 1000);
+  saveBestHold(heldSeconds);
+  startRecovery(heldSeconds);
+}
+
+function startRecovery(heldSeconds) {
+  state = 'recovery';
+  phaseText.textContent = 'Recovery Breath';
+  mainBtn.textContent = 'HOLDING...';
+  mainBtn.classList.remove('hold');
+  mainBtn.classList.add('recovery');
+  hint.textContent = 'Big inhale, hold 15s, then release';
+  circle.style.transition = 'transform 1.5s ease-in-out';
+  circle.style.transform = 'scale(1.5)';
+  speak('In');
+  vibrate(40);
+  counter.textContent = 'Held: ' + heldSeconds + 's';
+  setTimeout(() => {
+    let remaining = recoveryTime;
+    phaseText.textContent = 'Hold recovery breath';
+    const recInterval = setInterval(() => {
+      counter.textContent = remaining + 's';
+      remaining--;
+      if (remaining < 0) {
+        clearInterval(recInterval);
+        playDing(523, 784);
+        finishRoundOrSession();
+      }
+    }, 1000);
+  }, 1500);
+}
+
+function finishRoundOrSession() {
+  circle.style.transition = 'transform 1s ease-in-out';
+  circle.style.transform = 'scale(1)';
+  speak('Out');
+  if (currentRound < TOTAL_ROUNDS) {
+    currentRound++;
+    breathCount = 0;
+    roundInfo.textContent = 'Round ' + currentRound + ' / ' + TOTAL_ROUNDS;
+    phaseText.textContent = 'Next round...';
+    mainBtn.textContent = 'BREATHING...';
+    mainBtn.classList.remove('recovery');
+    setTimeout(() => { state = 'breathing'; doBreathCycle(); }, 2000);
+  } else { sessionComplete(); }
+}
+
+function sessionComplete() {
+  state = 'done';
+  phaseText.innerHTML = '&#127881; Complete!';
+  counter.textContent = 'Done';
+  mainBtn.textContent = 'DONE - TAP TO RESTART';
+  mainBtn.classList.remove('recovery','hold');
+  hint.textContent = 'Great session! Streak updated.';
+  roundInfo.textContent = 'All ' + TOTAL_ROUNDS + ' rounds complete';
+  updateStreakOnComplete();
+  releaseWakeLock();
+  stopAmbient();
+}
+
+function resetToIdle() {
+  state = 'idle';
+  currentRound = 1;
+  breathCount = 0;
+  clearTimeout(phaseTimer);
+  clearInterval(holdInterval);
+  circle.style.transform = 'scale(1)';
+  phaseText.textContent = 'Ready?';
+  counter.textContent = '0';
+  roundInfo.textContent = 'Round 1 / ' + TOTAL_ROUNDS;
+  mainBtn.textContent = 'START SESSION';
+  mainBtn.classList.remove('hold','recovery');
+  hint.textContent = "Tap start when you're ready to breathe";
+  settingsPanel.style.display = 'flex';
+  doubleTapHint.classList.remove('show');
+}
+</script>
+</body>
+</html>
